@@ -20,6 +20,7 @@ import { createThreadVisitTracker } from "@t3tools/client-runtime/state/thread-v
 import {
   useChildThreadInputs,
   useEnvironmentServerConfig,
+  useSubagentModelCanChange,
   useThreadReportedModelSelection,
 } from "../../state/entities";
 import { MissingWorkspaceCard } from "./ThreadWorkspaceSheet";
@@ -27,7 +28,12 @@ import type { useMissingWorkspace } from "./useThreadWorkspace";
 import { UsageLimitRecoveryCard } from "./UsageLimitRecoveryCard";
 import { threadHandoffClosesComposer } from "@t3tools/client-runtime/state/peerLinks";
 import { ThreadHandoffCard } from "./ThreadHandoffCard";
-import { useFocusEffect, useIsFocused, useNavigation } from "@react-navigation/native";
+import {
+  StackActions,
+  useFocusEffect,
+  useIsFocused,
+  useNavigation,
+} from "@react-navigation/native";
 import { useStableCallback } from "../../lib/useStableCallback";
 import { useAppActive } from "../../lib/appState";
 import {
@@ -176,6 +182,7 @@ import { previewEnvironment, useThreadServerBrowserTabCount } from "../../state/
 import { useHtmlRenderTheme } from "./HtmlRenderWebView";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import { scopedThreadKey } from "../../lib/scopedEntities";
+import type { ExistingThreadSettingsRouteParams } from "./ThreadSettingsSheet";
 import {
   finishThreadMessageJump,
   pendingThreadMessageJump,
@@ -565,6 +572,8 @@ function ThreadDetailBody(
   const openInspector = useOpenThreadInspector();
   const { session: voiceInputSession, pendingSendOwnerKey } = useGlobalVoiceInput();
   const reportedModelSelection = useThreadReportedModelSelection(props.selectedThreadDetailRef);
+  const canChangeSubagentModel =
+    useSubagentModelCanChange(props.selectedThreadDetailRef) && props.canOperateThread;
   const deviceSupportEnabled =
     !props.draftMode && props.serverConfig?.settings.enableDeviceSupport === true;
   const devicePreviewCount = useThreadDevicePreviewCount({
@@ -2245,6 +2254,21 @@ function ThreadDetailBody(
                           reportedModelSelection,
                         )}
                         status={props.providerSubagentStatus ?? null}
+                        onChangeModel={
+                          canChangeSubagentModel
+                            ? () =>
+                                navigation.dispatch(
+                                  StackActions.push("ThreadSettingsSheet", {
+                                    environmentId: props.environmentId,
+                                    threadId: props.selectedThread.id,
+                                    draftKey: scopedThreadKey(
+                                      props.environmentId,
+                                      props.selectedThread.id,
+                                    ),
+                                  } satisfies ExistingThreadSettingsRouteParams),
+                                )
+                            : null
+                        }
                         inspect={
                           providerSubagentProvider?.driver === "antigravity"
                             ? {
